@@ -1,0 +1,18 @@
+services:
+  accdb2sql:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - UPLOAD_DIR=/tmp/accdb2sql
+      - MAX_FILE_SIZE_MB=500
+    volumes:
+      - upload_data:/tmp/accdb2sql
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+volumes:
+  upload_data:

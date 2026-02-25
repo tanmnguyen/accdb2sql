@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ACCDB to SQL Converter</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg: #0f1117;
+            --surface: #1a1d27;
+            --border: #2a2d3a;
+            --primary: #6c63ff;
+            --primary-hover: #5a52e0;
+            --text: #e4e4e7;
+            --text-muted: #9ca3af;
+            --success: #22c55e;
+            --error: #ef4444;
+            --radius: 12px;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem 1rem;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 640px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2.5rem;
+        }
+
+        header h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            margin-bottom: 0.5rem;
+        }
+
+        header h1 span { color: var(--primary); }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 2rem;
+        }
+
+        /* Drop zone */
+        .dropzone {
+            border: 2px dashed var(--border);
+            border-radius: var(--radius);
+            padding: 3rem 1.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .dropzone:hover, .dropzone.drag-over {
+            border-color: var(--primary);
+            background: rgba(108, 99, 255, 0.05);
+        }
+
+        .dropzone input { display: none; }
+
+        .dropzone-icon {
+            width: 48px;
+            height: 48px;
+            margin: 0 auto 1rem;
+            border-radius: 50%;
+            background: rgba(108, 99, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .dropzone-icon svg {
+            width: 24px;
+            height: 24px;
+            stroke: var(--primary);
+            fill: none;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .dropzone-text { font-size: 0.95rem; color: var(--text-muted); }
+        .dropzone-text strong { color: var(--primary); }
+
+        .file-info {
+            margin-top: 1rem;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        /* Selected file chip */
+        .file-chip {
+            display: none;
+            align-items: center;
+            gap: 0.75rem;
+            margin-top: 1.25rem;
+            padding: 0.75rem 1rem;
+            background: rgba(108, 99, 255, 0.08);
+            border: 1px solid rgba(108, 99, 255, 0.2);
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+
+        .file-chip.visible { display: flex; }
+        .file-chip .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .file-chip .size { color: var(--text-muted); flex-shrink: 0; }
+
+        .file-chip .remove {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 1.1rem;
+            padding: 0 0.25rem;
+            transition: color 0.15s;
+        }
+        .file-chip .remove:hover { color: var(--error); }
+
+        /* Button */
+        .btn {
+            display: block;
+            width: 100%;
+            margin-top: 1.5rem;
+            padding: 0.85rem;
+            font-size: 1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #fff;
+            background: var(--primary);
+        }
+
+        .btn:hover:not(:disabled) { background: var(--primary-hover); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Progress */
+        .progress-wrapper {
+            display: none;
+            margin-top: 1.5rem;
+        }
+
+        .progress-wrapper.visible { display: block; }
+
+        .progress-bar-bg {
+            height: 6px;
+            background: var(--border);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: var(--primary);
+            border-radius: 3px;
+            transition: width 0.3s;
+        }
+
+        .progress-text {
+            margin-top: 0.5rem;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        /* Result */
+        .result {
+            display: none;
+            margin-top: 1.5rem;
+            padding: 1.25rem;
+            border-radius: var(--radius);
+        }
+
+        .result.visible { display: block; }
+
+        .result.success {
+            background: rgba(34, 197, 94, 0.08);
+            border: 1px solid rgba(34, 197, 94, 0.2);
+        }
+
+        .result.error {
+            background: rgba(239, 68, 68, 0.08);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+
+        .result h3 {
+            font-size: 1rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .result.success h3 { color: var(--success); }
+        .result.error h3 { color: var(--error); }
+
+        .result .meta {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            line-height: 1.8;
+        }
+
+        .result .meta span { color: var(--text); font-weight: 500; }
+
+        .btn-download {
+            display: inline-block;
+            margin-top: 1rem;
+            padding: 0.6rem 1.5rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background: var(--success);
+            color: #fff;
+            text-decoration: none;
+            transition: opacity 0.2s;
+        }
+
+        .btn-download:hover { opacity: 0.9; }
+
+        .tables-list {
+            margin-top: 0.5rem;
+            max-height: 120px;
+            overflow-y: auto;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            padding-left: 1rem;
+        }
+
+        footer {
+            margin-top: 3rem;
+            text-align: center;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>ACCDB <span>→</span> SQL</h1>
+            <p>Convert Microsoft Access databases to SQL files instantly</p>
+        </header>
+
+        <div class="card">
+            <div class="dropzone" id="dropzone">
+                <input type="file" id="fileInput" accept=".accdb,.mdb">
+                <div class="dropzone-icon">
+                    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                </div>
+                <div class="dropzone-text">
+                    <strong>Click to upload</strong> or drag and drop<br>
+                </div>
+                <div class="file-info">.accdb or .mdb files up to 500 MB</div>
+            </div>
+
+            <div class="file-chip" id="fileChip">
+                <span class="name" id="fileName"></span>
+                <span class="size" id="fileSize"></span>
+                <button class="remove" id="fileRemove">&times;</button>
+            </div>
+
+            <button class="btn" id="convertBtn" disabled>Convert to SQL</button>
+
+            <div class="progress-wrapper" id="progress">
+                <div class="progress-bar-bg"><div class="progress-bar" id="progressBar"></div></div>
+                <div class="progress-text" id="progressText">Uploading…</div>
+            </div>
+
+            <div class="result" id="result">
+                <h3 id="resultTitle"></h3>
+                <div class="meta" id="resultMeta"></div>
+            </div>
+        </div>
+
+        <footer>Runs on mdbtools &middot; Handles concurrent conversions safely</footer>
+    </div>
+
+    <script>
+        const dropzone = document.getElementById("dropzone");
+        const fileInput = document.getElementById("fileInput");
+        const fileChip = document.getElementById("fileChip");
+        const fileName = document.getElementById("fileName");
+        const fileSize = document.getElementById("fileSize");
+        const fileRemove = document.getElementById("fileRemove");
+        const convertBtn = document.getElementById("convertBtn");
+        const progress = document.getElementById("progress");
+        const progressBar = document.getElementById("progressBar");
+        const progressText = document.getElementById("progressText");
+        const result = document.getElementById("result");
+        const resultTitle = document.getElementById("resultTitle");
+        const resultMeta = document.getElementById("resultMeta");
+
+        let selectedFile = null;
+
+        function formatBytes(bytes) {
+            if (bytes < 1024) return bytes + " B";
+            if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+            return (bytes / 1048576).toFixed(1) + " MB";
+        }
+
+        function selectFile(file) {
+            if (!file) return;
+            const ext = file.name.split(".").pop().toLowerCase();
+            if (!["accdb", "mdb"].includes(ext)) {
+                alert("Please select an .accdb or .mdb file.");
+                return;
+            }
+            selectedFile = file;
+            fileName.textContent = file.name;
+            fileSize.textContent = formatBytes(file.size);
+            fileChip.classList.add("visible");
+            convertBtn.disabled = false;
+            result.classList.remove("visible");
+        }
+
+        function clearFile() {
+            selectedFile = null;
+            fileInput.value = "";
+            fileChip.classList.remove("visible");
+            convertBtn.disabled = true;
+        }
+
+        dropzone.addEventListener("click", () => fileInput.click());
+        fileInput.addEventListener("change", () => selectFile(fileInput.files[0]));
+        fileRemove.addEventListener("click", (e) => { e.stopPropagation(); clearFile(); });
+
+        dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("drag-over"); });
+        dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag-over"));
+        dropzone.addEventListener("drop", (e) => {
+            e.preventDefault();
+            dropzone.classList.remove("drag-over");
+            if (e.dataTransfer.files.length) selectFile(e.dataTransfer.files[0]);
+        });
+
+        convertBtn.addEventListener("click", async () => {
+            if (!selectedFile) return;
+
+            convertBtn.disabled = true;
+            progress.classList.add("visible");
+            result.classList.remove("visible");
+            progressBar.style.width = "0%";
+            progressText.textContent = "Uploading…";
+
+            const formData = new FormData();
+            formData.append("file", selectedFile);
+
+            try {
+                const xhr = new XMLHttpRequest();
+                const response = await new Promise((resolve, reject) => {
+                    xhr.upload.addEventListener("progress", (e) => {
+                        if (e.lengthComputable) {
+                            const pct = Math.round((e.loaded / e.total) * 90);
+                            progressBar.style.width = pct + "%";
+                            progressText.textContent = pct < 90 ? "Uploading…" : "Converting…";
+                        }
+                    });
+                    xhr.addEventListener("load", () => resolve(xhr));
+                    xhr.addEventListener("error", () => reject(new Error("Network error")));
+                    xhr.open("POST", "/convert");
+                    xhr.send(formData);
+                });
+
+                progressBar.style.width = "100%";
+
+                if (response.status === 200) {
+                    const data = JSON.parse(response.responseText);
+                    progressText.textContent = "Done!";
+                    result.className = "result visible success";
+                    resultTitle.textContent = "Conversion successful";
+
+                    let html = `
+                        <div>Tables: <span>${data.tables}</span></div>
+                        <div>Total rows: <span>${data.total_rows.toLocaleString()}</span></div>
+                        <div>Output size: <span>${formatBytes(data.output_size_bytes)}</span></div>
+                    `;
+                    if (data.table_names && data.table_names.length) {
+                        html += `<div>Table names:</div><ul class="tables-list">`;
+                        data.table_names.forEach(t => html += `<li>${t}</li>`);
+                        html += `</ul>`;
+                    }
+                    html += `<a class="btn-download" href="/download/${data.job_id}" download="${data.sql_file}">Download ${data.sql_file}</a>`;
+                    resultMeta.innerHTML = html;
+                } else {
+                    const err = JSON.parse(response.responseText);
+                    throw new Error(err.detail || "Conversion failed");
+                }
+            } catch (e) {
+                progressText.textContent = "Failed";
+                result.className = "result visible error";
+                resultTitle.textContent = "Conversion failed";
+                resultMeta.textContent = e.message;
+            } finally {
+                convertBtn.disabled = false;
+                setTimeout(() => progress.classList.remove("visible"), 2000);
+            }
+        });
+    </script>
+</body>
+</html>
