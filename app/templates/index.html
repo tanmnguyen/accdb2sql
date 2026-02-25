@@ -215,14 +215,17 @@
 
         .action-buttons {
             display: flex;
+            flex-direction: column;
+            align-items: stretch;
             gap: 0.75rem;
             margin-top: 1rem;
-            flex-wrap: wrap;
         }
 
         .btn-action {
+            flex: 1 1 0;
             display: inline-flex;
             align-items: center;
+            justify-content: center;
             gap: 0.4rem;
             padding: 0.6rem 1.25rem;
             font-size: 0.9rem;
@@ -234,10 +237,14 @@
             text-decoration: none;
             transition: opacity 0.2s;
         }
-        .btn-action:hover { opacity: 0.9; }
+        .btn-action:hover:not(:disabled) { opacity: 0.9; }
         .btn-action.download { background: var(--success); }
         .btn-action.execute { background: var(--warning); color: #000; }
-        .btn-action:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-action:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+
+        .action-buttons > span { flex: 1 1 0; display: flex; cursor: not-allowed; }
+        .action-buttons > span .btn-action { flex: 1; }
+        .action-buttons > span:has(.btn-action:not(:disabled)) { cursor: default; }
 
         .btn-action svg {
             width: 16px; height: 16px;
@@ -245,10 +252,32 @@
             stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
         }
 
-        .tables-list {
-            margin-top: 0.5rem; max-height: 120px; overflow-y: auto;
-            font-size: 0.8rem; color: var(--text-muted); padding-left: 1rem;
+        .tables-list-wrapper {
+            position: relative;
+            margin-top: 0.5rem;
         }
+
+        .tables-list {
+            max-height: 120px; overflow-y: auto;
+            font-size: 0.8rem; color: var(--text-muted); padding-left: 1rem;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border) transparent;
+        }
+        .tables-list::-webkit-scrollbar { width: 6px; }
+        .tables-list::-webkit-scrollbar-track { background: transparent; }
+        .tables-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        .tables-list::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        .tables-list-fade {
+            display: none;
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            height: 28px;
+            background: linear-gradient(transparent, rgba(34, 197, 94, 0.08));
+            pointer-events: none;
+            border-radius: 0 0 4px 4px;
+        }
+        .tables-list-fade.visible { display: block; }
 
         .execute-result {
             display: none;
@@ -316,8 +345,8 @@
                         <svg id="eyeIconOff" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                         <svg id="eyeIconOn" style="display:none" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                     </button>
-                    <div class="pg-hint">Connection string is sent directly to the server and never stored</div>
                 </div>
+                <div class="pg-hint">Connection string is sent directly to the server and never stored</div>
             </div>
 
             <button class="btn" id="convertBtn" disabled>Convert to SQL</button>
@@ -392,6 +421,14 @@
             convertBtn.disabled = true;
         }
 
+        pgUrl.addEventListener("input", () => {
+            const btn = document.getElementById("executeBtn");
+            const wrapper = document.getElementById("executeBtnWrapper");
+            const hasValue = !!pgUrl.value.trim();
+            if (btn) btn.disabled = !hasValue;
+            if (wrapper) wrapper.title = hasValue ? "" : "Enter a PostgreSQL connection string above to use this feature";
+        });
+
         // Eye toggle for showing/hiding connection string
         pgEye.addEventListener("click", () => {
             const isPassword = pgUrl.type === "password";
@@ -460,23 +497,36 @@
                         <div>Output size: <span>${formatBytes(data.output_size_bytes)}</span></div>
                     `;
                     if (data.table_names && data.table_names.length) {
-                        html += `<div>Table names:</div><ul class="tables-list">`;
+                        html += `<div>Table names:</div><div class="tables-list-wrapper"><ul class="tables-list" id="tablesList">`;
                         data.table_names.forEach(t => html += `<li>${t}</li>`);
-                        html += `</ul>`;
+                        html += `</ul><div class="tables-list-fade" id="tablesListFade"></div></div>`;
                     }
                     resultMeta.innerHTML = html;
 
+                    const tl = document.getElementById("tablesList");
+                    const fade = document.getElementById("tablesListFade");
+                    if (tl && fade) {
+                        const updateFade = () => {
+                            const canScroll = tl.scrollHeight > tl.clientHeight;
+                            const atBottom = tl.scrollTop + tl.clientHeight >= tl.scrollHeight - 2;
+                            fade.classList.toggle("visible", canScroll && !atBottom);
+                        };
+                        tl.addEventListener("scroll", updateFade);
+                        updateFade();
+                    }
+
+                    const hasPg = pgUrl.value.trim();
                     let btns = `<a class="btn-action download" href="/download/${data.job_id}" download="${data.sql_file}">
                         <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                         Download ${data.sql_file}
                     </a>`;
 
-                    if (pgUrl.value.trim()) {
-                        btns += `<button class="btn-action execute" id="executeBtn" onclick="executeOnServer()">
+                    btns += `<span id="executeBtnWrapper" title="${hasPg ? "" : "Enter a PostgreSQL connection string above to enable"}">
+                        <button class="btn-action execute" id="executeBtn" onclick="executeOnServer()" ${hasPg ? "" : "disabled"}>
                             <svg viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
                             Execute on PostgreSQL
-                        </button>`;
-                    }
+                        </button>
+                    </span>`;
 
                     actionButtons.innerHTML = btns;
                 } else {

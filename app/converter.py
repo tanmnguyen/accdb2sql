@@ -58,21 +58,52 @@ def _escape_sql_value(value: str) -> str:
     return value.replace("'", "''")
 
 
+def _is_system_table(name: str) -> bool:
+    upper = name.upper()
+    return upper.startswith("MSYS") or upper.startswith("~")
+
+
 async def get_tables(accdb_path: str) -> list[str]:
     output = await _run([MDB_TABLES, "-1", accdb_path])
-    return [t.strip() for t in output.strip().splitlines() if t.strip()]
+    return [
+        t.strip() for t in output.strip().splitlines()
+        if t.strip() and not _is_system_table(t.strip())
+    ]
 
 
-async def get_schema_sql(accdb_path: str) -> str:
-    """Generate CREATE TABLE statements using mdb-schema with postgres dialect."""
-    return await _run([MDB_SCHEMA, accdb_path, "postgres"])
+async def get_schema_sql(accdb_path: str, tables: list[str]) -> str:
+    """Generate CREATE TABLE statements for non-system tables."""
+    parts = []
+    for table in tables:
+        ddl = await _run([MDB_SCHEMA, accdb_path, "postgres", "-T", table])
+        parts.append(ddl)
+    schema = "\n".join(parts)
+    schema = re.sub(r'\b[Uu]nknown_[0-9a-fA-F]{4}\b', 'TEXT', schema)
+    schema = re.sub(r'\bBOOLEAN\b', 'SMALLINT', schema, flags=re.IGNORECASE)
+    schema = re.sub(r'\bNOT\s+NULL\b', '', schema, flags=re.IGNORECASE)
+    schema = re.sub(r'(?m)^ALTER TABLE .+(?:PRIMARY KEY|FOREIGN KEY).+;\s*$', '', schema)
+    schema = re.sub(r'"([^"]+)"', lambda m: f'"{m.group(1).lower()}"', schema)
+    return schema
 
 
 async def get_table_inserts(accdb_path: str, table: str) -> str:
     """Generate INSERT statements for a table using mdb-export in INSERT mode."""
-    return await _run([
+    inserts = await _run([
         MDB_EXPORT, "-I", "postgres", "-q", "'", "-R", "\n", accdb_path, table
     ])
+    inserts = re.sub(
+        r'INSERT INTO "([^"]+)"',
+        lambda m: f'INSERT INTO "{m.group(1).lower()}"',
+        inserts,
+    )
+    return inserts
+
+
+async def get_table_row_count(accdb_path: str, table: str) -> int:
+    """Get accurate row count by exporting as CSV and counting data lines."""
+    csv_output = await _run([MDB_EXPORT, accdb_path, table])
+    lines = csv_output.strip().splitlines()
+    return max(0, len(lines) - 1)
 
 
 async def convert_accdb_to_sql(accdb_path: str, output_path: str) -> dict:
@@ -96,7 +127,7 @@ async def convert_accdb_to_sql(accdb_path: str, output_path: str) -> dict:
     parts.append("BEGIN;")
     parts.append("")
 
-    schema_sql = await get_schema_sql(accdb_path)
+    schema_sql = await get_schema_sql(accdb_path, tables)
     parts.append("-- ======================")
     parts.append("-- TABLE DEFINITIONS")
     parts.append("-- ======================")
@@ -108,7 +139,7 @@ async def convert_accdb_to_sql(accdb_path: str, output_path: str) -> dict:
         inserts = await get_table_inserts(accdb_path, table)
         inserts = inserts.strip()
         if inserts:
-            row_count = inserts.count("INSERT INTO")
+            row_count = await get_table_row_count(accdb_path, table)
             total_rows += row_count
             parts.append(f"-- Data for table: {table} ({row_count} rows)")
             parts.append(inserts)

@@ -1,23 +1,27 @@
+import asyncio
 import os
 import shutil
+import time
 import uuid
 from pathlib import Path
 
 import asyncpg
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
-from starlette.background import BackgroundTask
 
 from app.converter import convert_accdb_to_sql
 
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "/tmp/accdb2sql"))
 MAX_FILE_SIZE = int(os.getenv("MAX_FILE_SIZE_MB", "500")) * 1024 * 1024
+JOB_MAX_AGE_SECONDS = 3600
 
 app = FastAPI(title="ACCDB to SQL Converter", version="1.0.0")
 
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+
+_jobs: dict[str, dict] = {}
 
 
 class ExecuteRequest(BaseModel):
@@ -25,9 +29,23 @@ class ExecuteRequest(BaseModel):
     pg_url: str
 
 
+async def _cleanup_old_jobs():
+    """Remove expired jobs from memory."""
+    while True:
+        await asyncio.sleep(600)
+        now = time.time()
+        expired = [
+            jid for jid, job in _jobs.items()
+            if (now - job["created_at"]) > JOB_MAX_AGE_SECONDS
+        ]
+        for jid in expired:
+            _jobs.pop(jid, None)
+
+
 @app.on_event("startup")
 async def startup():
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    asyncio.create_task(_cleanup_old_jobs())
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -73,6 +91,13 @@ async def convert(file: UploadFile = File(...)):
                 f.write(chunk)
 
         meta = await convert_accdb_to_sql(str(accdb_path), str(sql_path))
+        sql_content = sql_path.read_text(encoding="utf-8")
+
+        _jobs[job_id] = {
+            "sql_content": sql_content,
+            "sql_filename": sql_filename,
+            "created_at": time.time(),
+        }
 
         return {
             "job_id": job_id,
@@ -93,41 +118,31 @@ async def convert(file: UploadFile = File(...)):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Unexpected error: {e}")
     finally:
-        if accdb_path.exists():
-            accdb_path.unlink()
+        shutil.rmtree(job_dir, ignore_errors=True)
+
+
+def _get_job(job_id: str) -> dict:
+    job = _jobs.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found or expired.")
+    return job
 
 
 @app.get("/download/{job_id}")
 async def download(job_id: str):
-    job_dir = UPLOAD_DIR / job_id
-    if not job_dir.exists():
-        raise HTTPException(status_code=404, detail="Job not found or expired.")
-
-    sql_files = list(job_dir.glob("*.sql"))
-    if not sql_files:
-        raise HTTPException(status_code=404, detail="SQL file not found.")
-
-    sql_path = sql_files[0]
-
-    return FileResponse(
-        path=str(sql_path),
-        filename=sql_path.name,
+    job = _get_job(job_id)
+    return Response(
+        content=job["sql_content"],
         media_type="application/sql",
-        background=BackgroundTask(shutil.rmtree, job_dir, ignore_errors=True),
+        headers={
+            "Content-Disposition": f'attachment; filename="{job["sql_filename"]}"'
+        },
     )
 
 
 @app.post("/execute")
 async def execute(req: ExecuteRequest):
-    job_dir = UPLOAD_DIR / req.job_id
-    if not job_dir.exists():
-        raise HTTPException(status_code=404, detail="Job not found or expired.")
-
-    sql_files = list(job_dir.glob("*.sql"))
-    if not sql_files:
-        raise HTTPException(status_code=404, detail="SQL file not found.")
-
-    sql_content = sql_files[0].read_text(encoding="utf-8")
+    job = _get_job(req.job_id)
 
     try:
         conn = await asyncpg.connect(req.pg_url)
@@ -138,7 +153,7 @@ async def execute(req: ExecuteRequest):
         )
 
     try:
-        result = await conn.execute(sql_content)
+        result = await conn.execute(job["sql_content"])
         parts = result.strip().split("\n") if result else []
         return {"status": "ok", "statements_executed": len(parts)}
     except Exception as e:
