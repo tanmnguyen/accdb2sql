@@ -3,9 +3,11 @@ import shutil
 import uuid
 from pathlib import Path
 
+import asyncpg
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
 from app.converter import convert_accdb_to_sql
@@ -16,6 +18,11 @@ MAX_FILE_SIZE = int(os.getenv("MAX_FILE_SIZE_MB", "500")) * 1024 * 1024
 app = FastAPI(title="ACCDB to SQL Converter", version="1.0.0")
 
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+
+
+class ExecuteRequest(BaseModel):
+    job_id: str
+    pg_url: str
 
 
 @app.on_event("startup")
@@ -108,3 +115,36 @@ async def download(job_id: str):
         media_type="application/sql",
         background=BackgroundTask(shutil.rmtree, job_dir, ignore_errors=True),
     )
+
+
+@app.post("/execute")
+async def execute(req: ExecuteRequest):
+    job_dir = UPLOAD_DIR / req.job_id
+    if not job_dir.exists():
+        raise HTTPException(status_code=404, detail="Job not found or expired.")
+
+    sql_files = list(job_dir.glob("*.sql"))
+    if not sql_files:
+        raise HTTPException(status_code=404, detail="SQL file not found.")
+
+    sql_content = sql_files[0].read_text(encoding="utf-8")
+
+    try:
+        conn = await asyncpg.connect(req.pg_url)
+    except Exception as e:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Could not connect to PostgreSQL: {e}",
+        )
+
+    try:
+        result = await conn.execute(sql_content)
+        parts = result.strip().split("\n") if result else []
+        return {"status": "ok", "statements_executed": len(parts)}
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"SQL execution error: {e}",
+        )
+    finally:
+        await conn.close()

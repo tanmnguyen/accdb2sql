@@ -17,6 +17,7 @@
             --text-muted: #9ca3af;
             --success: #22c55e;
             --error: #ef4444;
+            --warning: #f59e0b;
             --radius: 12px;
         }
 
@@ -31,15 +32,9 @@
             padding: 2rem 1rem;
         }
 
-        .container {
-            width: 100%;
-            max-width: 640px;
-        }
+        .container { width: 100%; max-width: 640px; }
 
-        header {
-            text-align: center;
-            margin-bottom: 2.5rem;
-        }
+        header { text-align: center; margin-bottom: 2.5rem; }
 
         header h1 {
             font-size: 1.75rem;
@@ -50,9 +45,25 @@
 
         header h1 span { color: var(--primary); }
 
-        header p {
+        header p { color: var(--text-muted); font-size: 0.95rem; }
+
+        header .repo-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            margin-top: 0.5rem;
             color: var(--text-muted);
-            font-size: 0.95rem;
+            font-size: 0.85rem;
+            text-decoration: none;
+            transition: color 0.15s;
+        }
+
+        header .repo-link:hover { color: var(--primary); }
+
+        header .repo-link svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
         }
 
         .card {
@@ -60,9 +71,9 @@
             border: 1px solid var(--border);
             border-radius: var(--radius);
             padding: 2rem;
+            margin-bottom: 1rem;
         }
 
-        /* Drop zone */
         .dropzone {
             border: 2px dashed var(--border);
             border-radius: var(--radius);
@@ -81,187 +92,201 @@
         .dropzone input { display: none; }
 
         .dropzone-icon {
-            width: 48px;
-            height: 48px;
+            width: 48px; height: 48px;
             margin: 0 auto 1rem;
             border-radius: 50%;
             background: rgba(108, 99, 255, 0.1);
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            display: flex; align-items: center; justify-content: center;
         }
 
         .dropzone-icon svg {
-            width: 24px;
-            height: 24px;
-            stroke: var(--primary);
-            fill: none;
-            stroke-width: 2;
-            stroke-linecap: round;
-            stroke-linejoin: round;
+            width: 24px; height: 24px;
+            stroke: var(--primary); fill: none;
+            stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
         }
 
         .dropzone-text { font-size: 0.95rem; color: var(--text-muted); }
         .dropzone-text strong { color: var(--primary); }
+        .file-info { margin-top: 1rem; font-size: 0.85rem; color: var(--text-muted); }
 
-        .file-info {
-            margin-top: 1rem;
-            font-size: 0.85rem;
-            color: var(--text-muted);
-        }
-
-        /* Selected file chip */
         .file-chip {
-            display: none;
-            align-items: center;
-            gap: 0.75rem;
-            margin-top: 1.25rem;
-            padding: 0.75rem 1rem;
+            display: none; align-items: center; gap: 0.75rem;
+            margin-top: 1.25rem; padding: 0.75rem 1rem;
             background: rgba(108, 99, 255, 0.08);
             border: 1px solid rgba(108, 99, 255, 0.2);
-            border-radius: 8px;
-            font-size: 0.9rem;
+            border-radius: 8px; font-size: 0.9rem;
         }
-
         .file-chip.visible { display: flex; }
         .file-chip .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .file-chip .size { color: var(--text-muted); flex-shrink: 0; }
-
         .file-chip .remove {
+            background: none; border: none; color: var(--text-muted);
+            cursor: pointer; font-size: 1.1rem; padding: 0 0.25rem; transition: color 0.15s;
+        }
+        .file-chip .remove:hover { color: var(--error); }
+
+        /* PostgreSQL section */
+        .pg-section {
+            margin-top: 1.5rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .pg-label {
+            display: block;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-bottom: 0.75rem;
+        }
+
+        .pg-input-wrapper {
+            position: relative;
+        }
+
+        .pg-input-wrapper input {
+            width: 100%;
+            padding: 0.7rem 2.5rem 0.7rem 0.75rem;
+            font-size: 0.85rem;
+            font-family: monospace;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .pg-input-wrapper input:focus { border-color: var(--primary); }
+        .pg-input-wrapper input::placeholder { color: var(--text-muted); opacity: 0.6; }
+
+        .pg-eye {
+            position: absolute;
+            right: 0.6rem;
+            top: 0;
+            height: 100%;
             background: none;
             border: none;
             color: var(--text-muted);
             cursor: pointer;
-            font-size: 1.1rem;
-            padding: 0 0.25rem;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 2rem;
             transition: color 0.15s;
         }
-        .file-chip .remove:hover { color: var(--error); }
+        .pg-eye:hover { color: var(--text); }
+        .pg-eye svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-        /* Button */
-        .btn {
-            display: block;
-            width: 100%;
-            margin-top: 1.5rem;
-            padding: 0.85rem;
-            font-size: 1rem;
-            font-weight: 600;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.2s;
-            color: #fff;
-            background: var(--primary);
+        .pg-hint {
+            margin-top: 0.4rem;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            opacity: 0.7;
         }
 
+        /* Buttons */
+        .btn {
+            display: block; width: 100%;
+            margin-top: 1.5rem; padding: 0.85rem;
+            font-size: 1rem; font-weight: 600;
+            border: none; border-radius: 8px;
+            cursor: pointer; transition: all 0.2s;
+            color: #fff; background: var(--primary);
+        }
         .btn:hover:not(:disabled) { background: var(--primary-hover); }
         .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-        /* Progress */
-        .progress-wrapper {
-            display: none;
-            margin-top: 1.5rem;
-        }
-
+        .progress-wrapper { display: none; margin-top: 1.5rem; }
         .progress-wrapper.visible { display: block; }
+        .progress-bar-bg { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+        .progress-bar { height: 100%; width: 0%; background: var(--primary); border-radius: 3px; transition: width 0.3s; }
+        .progress-text { margin-top: 0.5rem; font-size: 0.85rem; color: var(--text-muted); text-align: center; }
 
-        .progress-bar-bg {
-            height: 6px;
-            background: var(--border);
-            border-radius: 3px;
-            overflow: hidden;
-        }
-
-        .progress-bar {
-            height: 100%;
-            width: 0%;
-            background: var(--primary);
-            border-radius: 3px;
-            transition: width 0.3s;
-        }
-
-        .progress-text {
-            margin-top: 0.5rem;
-            font-size: 0.85rem;
-            color: var(--text-muted);
-            text-align: center;
-        }
-
-        /* Result */
-        .result {
-            display: none;
-            margin-top: 1.5rem;
-            padding: 1.25rem;
-            border-radius: var(--radius);
-        }
-
+        .result { display: none; margin-top: 1.5rem; padding: 1.25rem; border-radius: var(--radius); }
         .result.visible { display: block; }
-
-        .result.success {
-            background: rgba(34, 197, 94, 0.08);
-            border: 1px solid rgba(34, 197, 94, 0.2);
-        }
-
-        .result.error {
-            background: rgba(239, 68, 68, 0.08);
-            border: 1px solid rgba(239, 68, 68, 0.2);
-        }
-
-        .result h3 {
-            font-size: 1rem;
-            margin-bottom: 0.75rem;
-        }
-
+        .result.success { background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.2); }
+        .result.error { background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.2); }
+        .result h3 { font-size: 1rem; margin-bottom: 0.75rem; }
         .result.success h3 { color: var(--success); }
         .result.error h3 { color: var(--error); }
-
-        .result .meta {
-            font-size: 0.85rem;
-            color: var(--text-muted);
-            line-height: 1.8;
-        }
-
+        .result .meta { font-size: 0.85rem; color: var(--text-muted); line-height: 1.8; }
         .result .meta span { color: var(--text); font-weight: 500; }
 
-        .btn-download {
-            display: inline-block;
+        .action-buttons {
+            display: flex;
+            gap: 0.75rem;
             margin-top: 1rem;
-            padding: 0.6rem 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .btn-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.6rem 1.25rem;
             font-size: 0.9rem;
             font-weight: 600;
             border: none;
             border-radius: 8px;
             cursor: pointer;
-            background: var(--success);
             color: #fff;
             text-decoration: none;
             transition: opacity 0.2s;
         }
+        .btn-action:hover { opacity: 0.9; }
+        .btn-action.download { background: var(--success); }
+        .btn-action.execute { background: var(--warning); color: #000; }
+        .btn-action:disabled { opacity: 0.5; cursor: not-allowed; }
 
-        .btn-download:hover { opacity: 0.9; }
+        .btn-action svg {
+            width: 16px; height: 16px;
+            stroke: currentColor; fill: none;
+            stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+        }
 
         .tables-list {
-            margin-top: 0.5rem;
-            max-height: 120px;
-            overflow-y: auto;
-            font-size: 0.8rem;
-            color: var(--text-muted);
-            padding-left: 1rem;
+            margin-top: 0.5rem; max-height: 120px; overflow-y: auto;
+            font-size: 0.8rem; color: var(--text-muted); padding-left: 1rem;
+        }
+
+        .execute-result {
+            display: none;
+            margin-top: 1rem;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+        }
+        .execute-result.visible { display: block; }
+        .execute-result.exec-success {
+            background: rgba(34, 197, 94, 0.08);
+            border: 1px solid rgba(34, 197, 94, 0.2);
+            color: var(--success);
+        }
+        .execute-result.exec-error {
+            background: rgba(239, 68, 68, 0.08);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            color: var(--error);
         }
 
         footer {
-            margin-top: 3rem;
-            text-align: center;
-            font-size: 0.8rem;
-            color: var(--text-muted);
+            margin-top: 2rem; text-align: center;
+            font-size: 0.8rem; color: var(--text-muted);
         }
+
+        footer a { color: var(--text-muted); text-decoration: none; transition: color 0.15s; }
+        footer a:hover { color: var(--primary); }
     </style>
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>ACCDB <span>→</span> SQL</h1>
+            <h1>ACCDB <span>&rarr;</span> SQL</h1>
             <p>Convert Microsoft Access databases to SQL files instantly</p>
+            <a class="repo-link" href="https://github.com/tanmnguyen/accdb2sql" target="_blank" rel="noopener">
+                <svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+                tanmnguyen/accdb2sql
+            </a>
         </header>
 
         <div class="card">
@@ -282,6 +307,19 @@
                 <button class="remove" id="fileRemove">&times;</button>
             </div>
 
+            <!-- PostgreSQL connection -->
+            <div class="pg-section">
+                <label class="pg-label">PostgreSQL Server (optional)</label>
+                <div class="pg-input-wrapper">
+                    <input type="password" id="pgUrl" placeholder="postgresql://user:pass@host:5432/dbname?sslmode=require" autocomplete="off" spellcheck="false">
+                    <button class="pg-eye" id="pgEye" type="button" title="Show/hide connection string">
+                        <svg id="eyeIconOff" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                        <svg id="eyeIconOn" style="display:none" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                    <div class="pg-hint">Connection string is sent directly to the server and never stored</div>
+                </div>
+            </div>
+
             <button class="btn" id="convertBtn" disabled>Convert to SQL</button>
 
             <div class="progress-wrapper" id="progress">
@@ -292,6 +330,8 @@
             <div class="result" id="result">
                 <h3 id="resultTitle"></h3>
                 <div class="meta" id="resultMeta"></div>
+                <div class="action-buttons" id="actionButtons"></div>
+                <div class="execute-result" id="executeResult"></div>
             </div>
         </div>
 
@@ -312,8 +352,16 @@
         const result = document.getElementById("result");
         const resultTitle = document.getElementById("resultTitle");
         const resultMeta = document.getElementById("resultMeta");
+        const actionButtons = document.getElementById("actionButtons");
+        const executeResult = document.getElementById("executeResult");
+        const pgUrl = document.getElementById("pgUrl");
+        const pgEye = document.getElementById("pgEye");
+        const eyeIconOff = document.getElementById("eyeIconOff");
+        const eyeIconOn = document.getElementById("eyeIconOn");
 
         let selectedFile = null;
+        let lastJobId = null;
+        let lastSqlFile = null;
 
         function formatBytes(bytes) {
             if (bytes < 1024) return bytes + " B";
@@ -334,6 +382,7 @@
             fileChip.classList.add("visible");
             convertBtn.disabled = false;
             result.classList.remove("visible");
+            executeResult.classList.remove("visible");
         }
 
         function clearFile() {
@@ -343,6 +392,15 @@
             convertBtn.disabled = true;
         }
 
+        // Eye toggle for showing/hiding connection string
+        pgEye.addEventListener("click", () => {
+            const isPassword = pgUrl.type === "password";
+            pgUrl.type = isPassword ? "text" : "password";
+            eyeIconOff.style.display = isPassword ? "none" : "";
+            eyeIconOn.style.display = isPassword ? "" : "none";
+        });
+
+        // File selection
         dropzone.addEventListener("click", () => fileInput.click());
         fileInput.addEventListener("change", () => selectFile(fileInput.files[0]));
         fileRemove.addEventListener("click", (e) => { e.stopPropagation(); clearFile(); });
@@ -355,12 +413,14 @@
             if (e.dataTransfer.files.length) selectFile(e.dataTransfer.files[0]);
         });
 
+        // Convert
         convertBtn.addEventListener("click", async () => {
             if (!selectedFile) return;
 
             convertBtn.disabled = true;
             progress.classList.add("visible");
             result.classList.remove("visible");
+            executeResult.classList.remove("visible");
             progressBar.style.width = "0%";
             progressText.textContent = "Uploading…";
 
@@ -387,6 +447,9 @@
 
                 if (response.status === 200) {
                     const data = JSON.parse(response.responseText);
+                    lastJobId = data.job_id;
+                    lastSqlFile = data.sql_file;
+
                     progressText.textContent = "Done!";
                     result.className = "result visible success";
                     resultTitle.textContent = "Conversion successful";
@@ -401,8 +464,21 @@
                         data.table_names.forEach(t => html += `<li>${t}</li>`);
                         html += `</ul>`;
                     }
-                    html += `<a class="btn-download" href="/download/${data.job_id}" download="${data.sql_file}">Download ${data.sql_file}</a>`;
                     resultMeta.innerHTML = html;
+
+                    let btns = `<a class="btn-action download" href="/download/${data.job_id}" download="${data.sql_file}">
+                        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        Download ${data.sql_file}
+                    </a>`;
+
+                    if (pgUrl.value.trim()) {
+                        btns += `<button class="btn-action execute" id="executeBtn" onclick="executeOnServer()">
+                            <svg viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+                            Execute on PostgreSQL
+                        </button>`;
+                    }
+
+                    actionButtons.innerHTML = btns;
                 } else {
                     const err = JSON.parse(response.responseText);
                     throw new Error(err.detail || "Conversion failed");
@@ -412,11 +488,48 @@
                 result.className = "result visible error";
                 resultTitle.textContent = "Conversion failed";
                 resultMeta.textContent = e.message;
+                actionButtons.innerHTML = "";
             } finally {
                 convertBtn.disabled = false;
                 setTimeout(() => progress.classList.remove("visible"), 2000);
             }
         });
+
+        async function executeOnServer() {
+            if (!lastJobId || !pgUrl.value.trim()) return;
+
+            const btn = document.getElementById("executeBtn");
+            btn.disabled = true;
+            btn.textContent = "Executing…";
+            executeResult.classList.remove("visible");
+
+            try {
+                const resp = await fetch("/execute", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        job_id: lastJobId,
+                        pg_url: pgUrl.value.trim()
+                    })
+                });
+
+                const data = await resp.json();
+
+                if (resp.ok) {
+                    executeResult.className = "execute-result visible exec-success";
+                    executeResult.textContent = `SQL executed successfully on PostgreSQL server. ${data.statements_executed} statements executed.`;
+                } else {
+                    executeResult.className = "execute-result visible exec-error";
+                    executeResult.textContent = data.detail || "Execution failed.";
+                }
+            } catch (e) {
+                executeResult.className = "execute-result visible exec-error";
+                executeResult.textContent = "Network error: " + e.message;
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg> Execute on PostgreSQL`;
+            }
+        }
     </script>
 </body>
 </html>
