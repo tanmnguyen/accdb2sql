@@ -127,6 +127,13 @@ async def convert_accdb_to_sql(accdb_path: str, output_path: str) -> dict:
     parts.append("BEGIN;")
     parts.append("")
 
+    parts.append("-- ======================")
+    parts.append("-- DROP EXISTING TABLES")
+    parts.append("-- ======================")
+    for table in reversed(tables):
+        parts.append(f'DROP TABLE IF EXISTS "{table.lower()}" CASCADE;')
+    parts.append("")
+
     schema_sql = await get_schema_sql(accdb_path, tables)
     parts.append("-- ======================")
     parts.append("-- TABLE DEFINITIONS")
